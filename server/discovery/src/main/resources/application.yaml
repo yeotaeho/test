@@ -1,0 +1,74 @@
+spring:
+  application:
+    name: gateway-server
+  
+  cloud:
+    gateway:
+      # Eureka 기반 자동 라우팅 활성화
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+      
+      # 수동 라우팅 설정 (더 세밀한 제어)
+      routes:
+        # Kakao Service 라우팅 (User Service 내부)
+        # 예: /api/kakao/login → user-service의 /api/kakao/login
+        - id: kakao-service
+          uri: lb://user-service
+          predicates:
+            - Path=/api/kakao/**
+          # StripPrefix 사용 안 함: KakaoController가 /api/kakao로 매핑되어 있음
+        
+        # User Service 라우팅
+        # 예: /api/users/123 → /users/123 (서비스로 전달)
+        - id: user-service
+          uri: lb://user-service  # lb = 로드밸런서 (Eureka를 통한 서비스 발견)
+          predicates:
+            - Path=/api/users/**
+          filters:
+            - StripPrefix=1  # 첫 번째 세그먼트(/api) 제거 → /users/** 전달
+        
+        # Common Service 라우팅
+        # 예: /api/common/data → /common/data (서비스로 전달)
+        - id: common-service
+          uri: lb://common-service
+          predicates:
+            - Path=/api/common/**
+          filters:
+            - StripPrefix=1  # 첫 번째 세그먼트(/api) 제거 → /common/** 전달
+      
+      # 글로벌 CORS 설정
+      # 주의: allowCredentials: true일 때는 allowedOrigins에 "*"를 사용할 수 없음
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOrigins:
+              - "http://localhost:3000"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+              - PATCH
+              - OPTIONS
+            allowedHeaders: "*"
+            allowCredentials: true
+            maxAge: 3600
+
+server:
+  port: 8080
+
+# Eureka 클라이언트 설정
+eureka:
+  client:
+    service-url:
+      defaultZone: http://eureka-server:8761/eureka/
+    register-with-eureka: true
+    fetch-registry: true
+    initial-instance-info-replication-interval-seconds: 5
+    registry-fetch-interval-seconds: 5
+  instance:
+    prefer-ip-address: true
+    lease-renewal-interval-in-seconds: 10
+    lease-expiration-duration-in-seconds: 30
